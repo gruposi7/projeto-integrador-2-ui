@@ -1,0 +1,5 @@
+﻿{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://projeto-integrador-2-api.vercel.app/api/$1" }
+  ]
+}
