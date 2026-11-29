@@ -31,7 +31,7 @@ const listaPontosUsuario = document.getElementById('listaPontosUsuario');
 const contadorPontos = document.getElementById('contadorPontos');
 const saudacaoUsuario = document.getElementById('saudacaoUsuario');
 const btnSairUsuario = document.getElementById('btnSairUsuario');
-const API_BASE = '/api';
+const API_BASE = 'https://projeto-integrador-2-api.vercel.app/api';
 
 async function apiRequest(endpoint, options = {}) {
     const resposta = await fetch(`${API_BASE}${endpoint}`, {
