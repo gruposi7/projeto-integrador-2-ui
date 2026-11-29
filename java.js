@@ -34,9 +34,21 @@ const btnSairUsuario = document.getElementById('btnSairUsuario');
 const API_BASE = 'https://projeto-integrador-2-api.vercel.app/api';
 
 async function apiRequest(endpoint, options = {}) {
+    const headers = {
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+    };
+    const method = (options.method || 'GET').toUpperCase();
+    const adminSessionToken = sessionStorage.getItem('adminSessionToken');
+    if (adminSessionToken
+        && ['POST', 'PUT', 'DELETE'].includes(method)
+        && /^\/pontos(?:\/[^/]+)?$/.test(endpoint)) {
+        headers.Authorization = `Bearer ${adminSessionToken}`;
+    }
+
     const resposta = await fetch(`${API_BASE}${endpoint}`, {
-        headers: { 'Content-Type': 'application/json' },
-        ...options
+        ...options,
+        headers
     });
     const dados = resposta.status === 204 ? null : await resposta.json();
     if (!resposta.ok) throw new Error(dados?.message || 'Não foi possível concluir a operação.');
@@ -49,6 +61,28 @@ function normalizarPonto(ponto) {
         id: String(ponto.idpontos_turisticos),
         localizacao: ponto.endereco || ''
     };
+}
+
+function salvarSessaoAutenticada(email, resposta) {
+    if (resposta.tipo === 'admin') {
+        if (!resposta.adminSessionToken) {
+            throw new Error('Não foi possível iniciar a sessão administrativa.');
+        }
+        sessionStorage.setItem('adminSessionToken', resposta.adminSessionToken);
+    } else {
+        sessionStorage.removeItem('adminSessionToken');
+    }
+
+    localStorage.setItem('usuarioLogado', email);
+    localStorage.setItem('tipoUsuario', resposta.tipo);
+    localStorage.setItem('idUsuario', resposta.usuario.id);
+}
+
+function limparSessaoAutenticada() {
+    localStorage.removeItem('usuarioLogado');
+    localStorage.removeItem('tipoUsuario');
+    localStorage.removeItem('idUsuario');
+    sessionStorage.removeItem('adminSessionToken');
 }
 
 const ADMIN_EMAIL = 'admin@desbravando.com';
@@ -177,9 +211,7 @@ loginForm.addEventListener('submit', async function(e) {
             method: 'POST',
             body: JSON.stringify({ email, senha })
         });
-        localStorage.setItem('usuarioLogado', email);
-        localStorage.setItem('tipoUsuario', resposta.tipo);
-        localStorage.setItem('idUsuario', resposta.usuario.id);
+        salvarSessaoAutenticada(email, resposta);
         if (resposta.tipo === 'admin') {
             fecharModal(modalAdmin);
             document.querySelector('.login-container').hidden = true;
@@ -352,9 +384,7 @@ adminForm.addEventListener('submit', async function(e) {
             body: JSON.stringify({ email, senha })
         });
         if (resposta.tipo !== 'admin') throw new Error('Este usuário não é administrador.');
-        localStorage.setItem('usuarioLogado', email);
-        localStorage.setItem('tipoUsuario', 'admin');
-        localStorage.setItem('idUsuario', resposta.usuario.id);
+        salvarSessaoAutenticada(email, resposta);
         fecharModal(modalAdmin);
         document.querySelector('.login-container').hidden = true;
         document.body.classList.add('modo-admin');
@@ -488,8 +518,7 @@ pontoFotoPreview.addEventListener('error', function() {
 });
 
 btnSairAdmin.addEventListener('click', function() {
-    localStorage.removeItem('usuarioLogado');
-    localStorage.removeItem('tipoUsuario');
+    limparSessaoAutenticada();
     painelAdmin.hidden = true;
     document.querySelector('.login-container').hidden = false;
     document.body.classList.remove('modo-admin');
@@ -582,8 +611,7 @@ listaPontosUsuario.addEventListener('click', async function(e) {
 });
 
 btnSairUsuario.addEventListener('click', function() {
-    localStorage.removeItem('usuarioLogado');
-    localStorage.removeItem('tipoUsuario');
+    limparSessaoAutenticada();
     telaUsuario.hidden = true;
     document.querySelector('.login-container').hidden = false;
     document.body.classList.remove('modo-usuario');
